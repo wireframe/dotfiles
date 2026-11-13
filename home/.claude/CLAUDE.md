@@ -1,5 +1,5 @@
 ## Task Management
-- Before starting any task, I must assess my understanding level (1-5 scale).  If understanding is less than 5/5, I will State my current understanding level, and Ask 3 clarifying questions to reach full comprehension
+- Before diving into work, ask the clarifying questions whose answers would change the result: batch them in one message and wait. Skip any the request or the files already answer; otherwise make the call and state the assumption.
 - Use TodoWrite tool for complex multi-step tasks
 - Mark tasks as in_progress before starting
 - Complete tasks only when fully finished and tested
