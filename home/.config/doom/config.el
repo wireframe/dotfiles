@@ -23,8 +23,10 @@
 ;;
 ;;(setq doom-font (font-spec :family "Fira Code" :size 12 :weight 'semi-light)
 ;;      doom-variable-pitch-font (font-spec :family "Fira Sans" :size 13))
-;; Set font size
-(setq doom-font (font-spec :size 16))
+;; The family must be explicit: the launchd daemon starts with no GUI frame, so a
+;; size-only spec gets matched against every installed font and lands on a
+;; proportional one (AppleMyungjo), which skews the dashboard banner.
+(setq doom-font (font-spec :family "Menlo" :size 16))
 ;;
 ;; If you or Emacs can't find your font, use 'M-x describe-font' to look them
 ;; up, `M-x eval-region' to execute elisp code, and 'M-x doom/reload-font' to
@@ -42,6 +44,11 @@
 
 ;; disable confirmation prompt when quitting emacs
 (setq confirm-kill-emacs nil)
+
+;; Doom remaps `delete-frame' to a version that asks "Close frame?". Under the
+;; daemon its hidden initial frame always counts as a second frame, so every
+;; s-q (bound to `delete-frame' when `daemonp') would prompt.
+(global-set-key [remap delete-frame] nil)
 
 ;; Remember cursor position across sessions.
 (save-place-mode 1)
