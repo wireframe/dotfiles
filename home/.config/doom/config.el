@@ -207,3 +207,10 @@ Development machines crowd the ports around 8080, so this sits well clear of the
 ;; `fd' indexing then failed with exit 127. Emacs already has the right PATH via
 ;; `doom env'; this tells zsh not to replace it.
 (setenv "__NIX_DARWIN_SET_ENVIRONMENT_DONE" "1")
+
+;; Emacs runs as a normal GUI app, not a launchd daemon: the Dock, `open -a
+;; Emacs' and bb's "Open in Emacs" all reach a daemon that has no window to
+;; show. Start the server here so emacsclient (bb's Emacs plugin) still works.
+(require 'server)
+(unless (server-running-p)
+  (server-start))
