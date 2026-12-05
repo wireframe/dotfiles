@@ -1,2 +1,6 @@
 # Activate mise version manager
-eval "$(mise activate zsh)"
+if [[ -n "$ZSH_VERSION" ]]; then
+  eval "$(mise activate zsh)"
+elif [[ -n "$BASH_VERSION" ]]; then
+  eval "$(mise activate bash)"
+fi

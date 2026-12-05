@@ -1,5 +1,7 @@
-# binaries
-pomo-cli
+# secrets not to be version controlled
+secrets.sh
+home/.config/gitx/github.yml
+home/.config/poe2/tokens.json
 
 # OSX files
 .DS_Store
@@ -11,70 +13,34 @@ pomo-cli
 *~
 .*.swp
 
-# secrets not to be version controlled
-secrets.sh
+# Claude: allowlist approach
+home/.claude/*
+!home/.claude/CLAUDE.md
+!home/.claude/skills/
 
-# X-Config files
-home/.config/herdr/release-notes.json
+# Claude skills: allowlist approach (exclude synced, .trash, and other runtime)
+home/.claude/skills/*
+!home/.claude/skills/herdr/
+!home/.claude/skills/hunk-review
+!home/.claude/skills/peon-ping-config/
+!home/.claude/skills/peon-ping-toggle/
+!home/.claude/skills/verifying-claims/
+!home/.claude/skills/writing-style/
+
+# herdr runtime state (config.toml stays tracked)
+home/.config/herdr/*
+!home/.config/herdr/config.toml
+
+# hunk runtime state (config.toml stays tracked)
+home/.config/hunk/*
+!home/.config/hunk/config.toml
+
+# other runtime/generated config
+home/.config/configstore/
+home/.config/op/config
+home/.config/cagent
 home/.config/fabric
 home/.config/grammarly-languageserver
 home/.config/raycast
 home/.config/song-of-the-day/config.env
-home/.config/gitx/github.yml
-
-# Claude files
-*.jsonl
-home/.claude/.last-cleanup
-home/.claude/.last-update-result.json
-home/.claude/remote-settings.json
-home/.claude/settings.json
-home/.claude/ide
-home/.claude/plugins
-home/.claude/projects
-home/.claude/shell-snapshots
-home/.claude/todos
-home/.claude/statsig
-home/.claude/debug
-home/.claude/file-history
-home/.claude/backups
-home/.claude/cache
-home/.claude/hooks
-home/.claude/mcp-needs-auth-cache.json
-home/.claude/image-cache
-home/.claude/paste-cache
-home/.claude/plans
-home/.claude/sessions
-home/.claude/stats-cache.json
-home/.claude/tasks
-home/.claude/telemetry
-home/.claude/policy-limits.json
-home/.claude/remote-settings-consent.json
-home/.claude/policy-limits.json.stamp.json
-home/.claude/policy-limits.json.signature*.json
-home/.claude/remote-settings.json.signature*.json
-home/.claude/remote-settings.json.synced-at
-home/.claude/daemon
-home/.claude/jobs
-home/.claude/state
-home/.claude/session-env
-home/.claude/skills/synced
-home/.claude/skills/.trash
-home/.claude/feedback
-home/.config/cagent
-
-# herdr runtime state (config.toml stays tracked)
-home/.config/herdr/*.log
-home/.config/herdr/*.sock
-home/.config/herdr/*.sock.agent
-home/.config/herdr/session-snapshots/
-home/.config/herdr/session.json
-home/.config/herdr/.plugins.lock
-home/.config/herdr/*.hunkdiff-backup
-home/.config/herdr/plugins.json
-home/.config/herdr/plugins/
-
-# hunk runtime state (config.toml stays tracked)
-home/.config/hunk/state.json
-
-# Secrets
-home/.config/poe2/tokens.json
+home/.config/superpowers/

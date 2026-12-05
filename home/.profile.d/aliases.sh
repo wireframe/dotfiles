@@ -10,15 +10,15 @@ alias b="bundle"
 alias d="docker"
 alias dc="docker compose"
 
-alias hist='history | grep $1' #Requires one input
+# Search history (usage: hist <pattern>)
+hist() { history | grep "$1"; }
 alias h="history"
 
 # Get OS X Software Updates, and update installed Ruby gems, Homebrew, npm, and their installed packages
-alias update='sudo softwareupdate -i -a; brew update; brew upgrade; npm update npm -g; npm update -g; gem update'
+alias update='sudo softwareupdate -i -a; brew update; brew upgrade; npm update npm -g; npm update -g'
 
-# Ring the terminal bell, and put a badge on Terminal.app’s Dock icon
-# (useful when executing time-consuming commands)
-alias badge="tput bel complete"
+# Ring the terminal bell (useful when executing time-consuming commands)
+alias badge="tput bel"
 
 # Flush Directory Service cache
 alias flush="dscacheutil -flushcache && killall -HUP mDNSResponder"
@@ -26,5 +26,9 @@ alias flush="dscacheutil -flushcache && killall -HUP mDNSResponder"
 # PlistBuddy alias, because sometimes `defaults` just doesn’t cut it
 alias plistbuddy="/usr/libexec/PlistBuddy"
 
-# shortcut for ISO-8601 date
-alias today="echo -n $(date "+%Y-%m-%d") | pbcopy  | echo $(date "+%Y-%m-%d")"
+# Print today's ISO-8601 date and copy it to clipboard
+today() {
+  local d="$(date "+%Y-%m-%d")"
+  echo -n "$d" | pbcopy
+  echo "$d"
+}

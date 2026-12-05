@@ -1,10 +1,9 @@
 [user]
   name = Ryan Sonnek
   email = ryan.sonnek@gmail.com
+  signingkey = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF+Iq37U/fydEmtU+4MKaaD2HEmXAcYown8ct8FKKmEv
 [init]
   defaultBranch = main
-[github]
-  user = ryan.sonnek@gmail.com
 [credential]
   helper = osxkeychain
 
@@ -45,7 +44,7 @@
   put = push origin HEAD
 
   # other
-  cleanup = !~/bin/git-cleanup.sh
+  cleanup = !~/.profile.d/../../../bin/git-cleanup.sh
   ignored = ls-files --others -i --exclude-standard
 
 [apply]
@@ -60,7 +59,6 @@
 [merge]
   # Include summaries of merged commits in newly created merge commit messages
   log = true
-  tool = opendiff
 
 [status]
   # Sometimes a newly-added folder, since it's only one line in git status, can slip under the radar.
@@ -102,21 +100,14 @@
   insteadOf = "gist:"
 
 
-[filter "media"]
-  required = true
-  clean = git media clean %f
-  smudge = git media smudge %f
-[filter "hawser"]
-  clean = git hawser clean %f
-  smudge = git hawser smudge %f
-  required = true
-[commit]
-  template = ~/.config/git/message
 [filter "lfs"]
   clean = git-lfs clean -- %f
   smudge = git-lfs smudge -- %f
   process = git-lfs filter-process
   required = true
+[commit]
+  template = ~/.config/git/message
+  gpgsign = true
 [magithub]
 	online = true
 [magithub "status"]
@@ -124,15 +115,9 @@
 	includePullRequestsSection = false
 	includeIssuesSection = false
 
-# Configure Git commit signitures
-[user]
-  signingkey = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF+Iq37U/fydEmtU+4MKaaD2HEmXAcYown8ct8FKKmEv
-
+# Configure Git commit signatures
 [gpg]
   format = ssh
 
 [gpg "ssh"]
   program = "/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
-
-[commit]
-  gpgsign = false

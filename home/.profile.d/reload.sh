@@ -1,2 +1,6 @@
 # reload your shell profile
-alias reload='. ~/.zshrc'
+if [[ -n "$ZSH_VERSION" ]]; then
+  alias reload='. ~/.zshrc'
+elif [[ -n "$BASH_VERSION" ]]; then
+  alias reload='. ~/.bash_profile'
+fi
