@@ -1,2 +1,2 @@
 [settings]
-trusted_config_paths = ["~/.herdr/worktrees"]
+trusted_config_paths = ["~/.herdr/worktrees", "~/.bb/plugins/environment-git-worktree/host-data/worktrees"]
