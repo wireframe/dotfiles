@@ -40,6 +40,13 @@ After symlink, reload your shell:
 source ~/.zshrc
 ```
 
+Then install Doom Emacs. It lives outside this repo; only the personal config in `~/.config/doom` is tracked:
+
+```bash
+git clone --depth 1 https://github.com/doomemacs/doomemacs ~/.emacs.d
+~/.emacs.d/bin/doom install
+```
+
 ## Secrets
 
 Secrets live in `home/.profile.d/secrets.sh` (gitignored) and should reference 1Password CLI:
@@ -52,12 +59,12 @@ Never commit tokens. The `.gitignore` uses an allowlist for `home/.claude/` to p
 
 ## Maintenance
 
-- **Update doom emacs**: `cd ~/.emacs.d && git pull && doom sync`
+- **Update doom emacs**: `doom upgrade`
 - **Update mise tools**: `mise upgrade`
 - **Reload shell**: `reload` (alias defined in `.profile.d/reload.sh`)
 
 ## Notes
 
-- The `.emacs.d/` directory is a git submodule pinned to doomemacs
+- Doom Emacs itself is not tracked here: `~/.emacs.d` is a plain clone of doomemacs, and Doom pins its packages during `doom sync`
 - `~/.claude` is symlinked into this repo, so Claude runtime state (`settings.json`, `plugins/`, `cache/`, etc.) lives in the working tree; the `.gitignore` allowlist keeps it untracked. Never `git add -f` under `home/.claude/`
 - Herdr and hunk configs are tracked; their runtime state is ignored
