@@ -49,15 +49,20 @@ git clone --depth 1 https://github.com/doomemacs/doomemacs ~/.emacs.d
 
 ## Secrets
 
-Don't export secrets from the shell profile: every process you start would inherit them. Store them in the BetterUp 1Password account (`Employee` vault) and load each one only in the project that needs it, with a gitignored `mise.local.toml` in that project:
+Don't export secrets from the shell profile: every process you start would inherit them. Keep each secret in the project's own gitignored env file (mode `600`), and load it only inside that project with a gitignored `mise.local.toml`. The BetterUp 1Password account (`Employee` vault) holds the record of each secret; copy it into the file only when setting up or rotating.
+
+For `betterup-monolith`, the GitHub Packages token lives in `.env.frontend.local`, where the repo's tooling already expects it:
 
 ```toml
+# betterup-monolith/mise.local.toml
 [env]
-NODE_AUTH_TOKEN = "{{ exec(command='op read --account betterup.1password.com \"op://Employee/GitHub packages - Mac/credential\"') }}"
+_.file = ".env.frontend.local"
 BUNDLE_RUBYGEMS__PKG__GITHUB__COM = "{{ env.NODE_AUTH_TOKEN }}"
 ```
 
-mise calls `op` when you `cd` into the project, not on every prompt, and unsets the variables when you leave. GitHub Packages tokens must be classic PATs with only `read:packages` and an expiry ([create one](https://github.com/settings/tokens/new?scopes=read:packages&description=betterup-packages-mac), then **Configure SSO → Authorize** for `betterup`).
+Don't call `op read` from `mise.local.toml`. 1Password approves the CLI per terminal session, so every agent shell, editor shim and `mise exec` asks for Touch ID again. A 1Password Environment mounted as a local `.env` file avoids the prompts, but it is a named pipe: processes that read it at the same moment take each other's copies and some get an empty file.
+
+GitHub Packages tokens must be classic PATs with only `read:packages` and an expiry ([create one](https://github.com/settings/tokens/new?scopes=read:packages&description=betterup-packages-mac), then **Configure SSO → Authorize** for `betterup`).
 
 Never commit tokens. The `.gitignore` uses an allowlist for `home/.claude/` to prevent accidental secret leakage.
 
