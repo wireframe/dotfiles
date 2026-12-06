@@ -44,7 +44,7 @@
   put = push origin HEAD
 
   # other
-  cleanup = !~/.profile.d/../../../bin/git-cleanup.sh
+  cleanup = !~/bin/git-cleanup.sh
   ignored = ls-files --others -i --exclude-standard
 
 [apply]
@@ -107,7 +107,7 @@
   required = true
 [commit]
   template = ~/.config/git/message
-  gpgsign = true
+  gpgsign = false
 [magithub]
 	online = true
 [magithub "status"]

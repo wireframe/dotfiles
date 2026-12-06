@@ -11,4 +11,7 @@ if [ -d ~/.profile.d ]; then
     unset i
 fi
 
+# after profile.d so every fpath addition is picked up
+autoload -Uz compinit && compinit
+
 echo 'SONNEK BOOM'

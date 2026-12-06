@@ -30,7 +30,7 @@ home/
 
 ```bash
 gem install homesick
-homesick clone ryan.sonnek/dotfiles  # or your fork
+homesick clone wireframe/dotfiles  # or your fork
 homesick symlink dotfiles
 ```
 
@@ -59,5 +59,5 @@ Never commit tokens. The `.gitignore` uses an allowlist for `home/.claude/` to p
 ## Notes
 
 - The `.emacs.d/` directory is a git submodule pinned to doomemacs
-- Claude runtime state (`plugins/`, `cache/`, etc.) lives outside the repo via `.gitignore` allowlist
+- `~/.claude` is symlinked into this repo, so Claude runtime state (`settings.json`, `plugins/`, `cache/`, etc.) lives in the working tree; the `.gitignore` allowlist keeps it untracked. Never `git add -f` under `home/.claude/`
 - Herdr and hunk configs are tracked; their runtime state is ignored

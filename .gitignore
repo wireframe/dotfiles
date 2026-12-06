@@ -22,8 +22,6 @@ home/.claude/*
 home/.claude/skills/*
 !home/.claude/skills/herdr/
 !home/.claude/skills/hunk-review
-!home/.claude/skills/peon-ping-config/
-!home/.claude/skills/peon-ping-toggle/
 !home/.claude/skills/verifying-claims/
 !home/.claude/skills/writing-style/
 
