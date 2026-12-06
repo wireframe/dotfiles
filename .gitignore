@@ -36,6 +36,7 @@ home/.config/hunk/*
 # other runtime/generated config
 home/.config/configstore/
 home/.config/op/config
+home/.config/1Password/
 home/.config/cagent
 home/.config/fabric
 home/.config/grammarly-languageserver
