@@ -49,11 +49,15 @@ git clone --depth 1 https://github.com/doomemacs/doomemacs ~/.emacs.d
 
 ## Secrets
 
-Secrets live in `home/.profile.d/secrets.sh` (gitignored) and should reference 1Password CLI:
+Don't export secrets from the shell profile: every process you start would inherit them. Store them in the BetterUp 1Password account (`Employee` vault) and load each one only in the project that needs it, with a gitignored `mise.local.toml` in that project:
 
-```bash
-export GITHUB_TOKEN=$(op read "op://Private/github-api/token")
+```toml
+[env]
+NODE_AUTH_TOKEN = "{{ exec(command='op read --account betterup.1password.com \"op://Employee/GitHub packages - Mac/credential\"') }}"
+BUNDLE_RUBYGEMS__PKG__GITHUB__COM = "{{ env.NODE_AUTH_TOKEN }}"
 ```
+
+mise calls `op` when you `cd` into the project, not on every prompt, and unsets the variables when you leave. GitHub Packages tokens must be classic PATs with only `read:packages` and an expiry ([create one](https://github.com/settings/tokens/new?scopes=read:packages&description=betterup-packages-mac), then **Configure SSO → Authorize** for `betterup`).
 
 Never commit tokens. The `.gitignore` uses an allowlist for `home/.claude/` to prevent accidental secret leakage.
 
