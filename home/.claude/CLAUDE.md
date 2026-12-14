@@ -35,6 +35,10 @@
 
 - **Keep it simple**:  Simple code has fewer bugs than complicated code.
 - **Make it Easier to Change**: After completing each change, ask if this code is **easier** to change than it was before.  If not, continue working.
+- **Leave it better than you found it**: When you hit an inconsistency, smell, or bug (naming drift, duplicated logic, stale docs, a broken pattern), do not dismiss it as "that's the way it is." Name it and fix it.
+  - **Related to the current branch's feature**: fix it on this branch, as its own commit.
+  - **Unrelated**: don't widen the current diff. Fix it on a separate branch and PR off the default branch, then return to the original work.
+  - Tell the user what you found and where each fix landed. If a fix is large or risky, propose it and ask before doing it.
 - **Don't repeat yourself**: Abstract and encapsulate duplicate code to keep the codebase DRY.  
 - Follow the Single Responsibility Principle for objects.  
 - **Only create what is needed right now**:  Do not write code for future use.  Only write code that is actually used by a call path, right now.  Remove code that does not have a current use.
