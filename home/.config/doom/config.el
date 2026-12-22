@@ -52,6 +52,27 @@
 (after! projectile
   (setq projectile-enable-caching nil))
 
+;; .env* files are gitignored, so the git/fd indexer never lists them -- yet
+;; they're exactly the files you want to jump to from project search.
+(defun +projectile-ignored-env-files (root)
+  "Gitignored .env* files anywhere under ROOT, relative to ROOT."
+  (let ((default-directory root))
+    (seq-remove #'directory-name-p
+                (split-string (+projectile--git-ignored-env-output) "\0" t))))
+
+(defun +projectile--git-ignored-env-output ()
+  (with-output-to-string
+    (process-file "git" nil standard-output nil "ls-files" "-z" "--others"
+                  "--ignored" "--exclude-standard" "--" ":(glob)**/.env*")))
+
+(defadvice! +projectile-include-ignored-env-files-a (fn root)
+  "Add ROOT's gitignored .env* files to its project files."
+  :around #'projectile-project-files
+  (let ((files (funcall fn root)))
+    (if (eq (projectile-project-vcs root) 'git)
+        (append files (seq-difference (+projectile-ignored-env-files root) files))
+      files)))
+
 (load! "+markdown-preview")
 
 ;; nix-darwin's /etc/zshenv unconditionally overwrites PATH when
