@@ -1,0 +1,14 @@
+home/.config/doom/config.el
+  h_6f54adc0957918 55-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cbd2c5c24a070bb1fcbe35d6e94a5b6aa0a8a1d4",
+  "prompts": {},
+  "humans": {
+    "h_6f54adc0957918": {
+      "author": "Ryan Sonnek <ryan.sonnek@gmail.com>"
+    }
+  }
+}
