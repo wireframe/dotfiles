@@ -1,0 +1,15 @@
+# Local projects, run with `dev` (home/bin/dev). This file is public: anything
+# private goes in projects.local.yaml beside it, which git ignores.
+version: "0.5"
+is_strict: true
+ordered_shutdown: true
+processes:
+  cbs:
+    description: Community Bible Study lessons
+    working_dir: "${HOME}/Projects/cbs-2026"
+    command: "exec bin/start-app"
+    ready_log_line: "ready in"
+    x-route: { name: cbs, port: 5173 }
+    x-ports: [3001]
+    disabled: true
+    shutdown: { signal: 15, timeout_seconds: 10 }

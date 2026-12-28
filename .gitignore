@@ -33,6 +33,10 @@ home/.config/herdr/*
 home/.config/hunk/*
 !home/.config/hunk/config.toml
 
+# process-compose: projects.local.yaml and its settings stay private (projects.yaml stays tracked)
+home/.config/process-compose/*
+!home/.config/process-compose/projects.yaml
+
 # other runtime/generated config
 home/.config/configstore/
 home/.config/op/config

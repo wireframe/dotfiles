@@ -1,0 +1,363 @@
+#!/usr/bin/ruby
+# Serves local projects at https://<name>.localhost, with no port.
+#
+#   dev-routes            add a route for each project in the `dev` catalog
+#   dev-routes --remove   take every route out again
+#
+# Another project's Envoy container already owns port 443, so this adds routes to
+# that proxy's generated config. Run it again whenever that config is regenerated;
+# it changes nothing when the routes are already there. The catalog names the
+# container in x-proxy-container.
+#
+# Runs on the system Ruby, so it needs no gems and no version manager.
+require 'fileutils'
+require 'json'
+require 'open3'
+require 'openssl'
+require 'tempfile'
+require 'yaml'
+
+Route = Struct.new(:name, :port)
+SecuredRoute = Struct.new(:name, :port, :certificate, :key)
+
+# The projects `dev` runs: projects.yaml, with the untracked projects.local.yaml
+# merged over it the way process-compose does.
+class Catalog
+  FILES = %w[projects.yaml projects.local.yaml].freeze
+  # A route name becomes a hostname and a certificate's file name.
+  ROUTE_NAME = /\A[a-z0-9-]+\z/.freeze
+
+  def initialize(folder)
+    @documents = FILES.map { |file| File.join(folder, file) }.select { |path| File.exist?(path) }.map { |path| YAML.load_file(path) }
+  end
+
+  def routes
+    routed = processes.select { |_project, process| process.key?('x-route') }
+    routed.map { |project, process| route_from(project, process['x-route']) }.sort_by(&:name)
+  end
+
+  def proxy_container
+    @documents.map { |document| document['x-proxy-container'] }.compact.last
+  end
+
+  private
+
+  def processes
+    @documents.map { |document| document['processes'] || {} }.reduce({}) do |merged, layer|
+      merged.merge(layer) { |_name, base, override| base.merge(override) }
+    end
+  end
+
+  def route_from(project, route)
+    raise ArgumentError, "#{project}: x-route needs a name and a port" unless route.is_a?(Hash)
+
+    Route.new(valid_name(project, route['name']), valid_port(project, route['port']))
+  end
+
+  def valid_name(project, name)
+    return name if name.is_a?(String) && ROUTE_NAME.match?(name)
+
+    raise ArgumentError, "#{project}: route name #{name.inspect} must be lowercase letters, digits and dashes"
+  end
+
+  def valid_port(project, port)
+    return port if port.is_a?(Integer) && port.between?(1, 65_535)
+
+    raise ArgumentError, "#{project}: route port #{port.inspect} must be a number from 1 to 65535"
+  end
+end
+
+# Adds a filter chain per route to an Envoy config's HTTPS listener. Envoy picks
+# the chain by hostname, so other names keep the listener's own chain, with its
+# certificate and filters. Everything added carries PREFIX, which is how a later
+# run finds and replaces it.
+class EnvoyPatch
+  PREFIX = 'personal_'.freeze
+  TYPES = 'type.googleapis.com/envoy.extensions'.freeze
+
+  def self.apply(config, routes)
+    new(config, routes).apply
+  end
+
+  def initialize(config, routes)
+    @config = Marshal.load(Marshal.dump(config))
+    @routes = routes
+  end
+
+  def apply
+    remove_routes
+    add_routes unless @routes.empty?
+    @config
+  end
+
+  private
+
+  def remove_routes
+    clusters.reject! { |cluster| added?(cluster) }
+    filter_chains.reject! { |chain| added?(chain) }
+    return unless https_listener.key?('listener_filters')
+
+    https_listener['listener_filters'].reject! { |filter| added?(filter) }
+    https_listener.delete('listener_filters') if https_listener['listener_filters'].empty?
+  end
+
+  def add_routes
+    (https_listener['listener_filters'] ||= []) << tls_inspector
+    filter_chains.unshift(*@routes.map { |route| filter_chain(route) })
+    clusters.concat(@routes.map { |route| cluster(route) })
+  end
+
+  def added?(entry)
+    entry['name'].to_s.start_with?(PREFIX)
+  end
+
+  def clusters
+    @config['static_resources']['clusters']
+  end
+
+  def filter_chains
+    https_listener['filter_chains']
+  end
+
+  def https_listener
+    @https_listener ||= @config['static_resources']['listeners'].find do |listener|
+      listener.dig('address', 'socket_address', 'port_value') == 443
+    end || raise(ArgumentError, 'the Envoy config has no listener on port 443')
+  end
+
+  # Without it Envoy never learns the hostname, and every chain match fails.
+  def tls_inspector
+    { 'name' => "#{PREFIX}tls_inspector",
+      'typed_config' => { '@type' => "#{TYPES}.filters.listener.tls_inspector.v3.TlsInspector" } }
+  end
+
+  def filter_chain(route)
+    { 'name' => PREFIX + route.name,
+      'filter_chain_match' => { 'server_names' => ["#{route.name}.localhost"] },
+      'filters' => [{ 'name' => 'envoy.filters.network.http_connection_manager', 'typed_config' => connection_manager(route) }],
+      'transport_socket' => { 'name' => 'envoy.transport_sockets.tls', 'typed_config' => tls_context(route) } }
+  end
+
+  def connection_manager(route)
+    { '@type' => "#{TYPES}.filters.network.http_connection_manager.v3.HttpConnectionManager",
+      'codec_type' => 'AUTO',
+      'stat_prefix' => PREFIX + route.name,
+      'upgrade_configs' => [{ 'upgrade_type' => 'websocket' }],
+      'route_config' => { 'name' => PREFIX + route.name, 'virtual_hosts' => [virtual_host(route)] },
+      'http_filters' => [{ 'name' => 'envoy.filters.http.router',
+                           'typed_config' => { '@type' => "#{TYPES}.filters.http.router.v3.Router" } }] }
+  end
+
+  def virtual_host(route)
+    { 'name' => PREFIX + route.name,
+      'domains' => ['*'],
+      'routes' => [{ 'match' => { 'prefix' => '/' }, 'route' => { 'cluster' => PREFIX + route.name, 'timeout' => '0s' } }] }
+  end
+
+  def tls_context(route)
+    { '@type' => "#{TYPES}.transport_sockets.tls.v3.DownstreamTlsContext",
+      'common_tls_context' => { 'tls_certificates' => [{ 'certificate_chain' => { 'inline_string' => route.certificate },
+                                                         'private_key' => { 'inline_string' => route.key } }] } }
+  end
+
+  def cluster(route)
+    { 'name' => PREFIX + route.name,
+      'type' => 'STRICT_DNS',
+      'dns_lookup_family' => 'V4_PREFERRED',
+      'load_assignment' => { 'cluster_name' => PREFIX + route.name,
+                             'endpoints' => [{ 'lb_endpoints' => [{ 'endpoint' => { 'address' => address(route) } }] }] } }
+  end
+
+  def address(route)
+    { 'socket_address' => { 'address' => 'host.docker.internal', 'port_value' => route.port } }
+  end
+end
+
+# One locally trusted certificate per route, issued by mkcert and kept until it
+# is close to expiring. The folder holds private keys, so it stays out of
+# ~/.config, which is a public repo.
+class Certificates
+  RENEW_WITHIN_SECONDS = 30 * 24 * 60 * 60
+
+  # run takes a command's words and returns its output and whether it succeeded.
+  def initialize(folder, run)
+    @folder = folder
+    @run = run
+  end
+
+  def secure(route)
+    issue(route) unless current?(route)
+    SecuredRoute.new(route.name, route.port, File.read(certificate_path(route)), File.read(key_path(route)))
+  end
+
+  private
+
+  def current?(route)
+    return false unless File.exist?(certificate_path(route)) && File.exist?(key_path(route))
+
+    certificate = OpenSSL::X509::Certificate.new(File.read(certificate_path(route)))
+    certificate.not_after > Time.now + RENEW_WITHIN_SECONDS
+  end
+
+  def issue(route)
+    FileUtils.mkdir_p(@folder)
+    File.chmod(0o700, @folder)
+    output, succeeded = @run.call(
+      'mkcert', '-cert-file', certificate_path(route), '-key-file', key_path(route), "#{route.name}.localhost"
+    )
+    raise "mkcert could not issue #{route.name}.localhost: #{output}" unless succeeded
+
+    File.chmod(0o600, key_path(route))
+  end
+
+  def certificate_path(route)
+    File.join(@folder, "#{route.name}.crt")
+  end
+
+  def key_path(route)
+    File.join(@folder, "#{route.name}.key")
+  end
+end
+
+# The running Envoy container, and the config file it mounts.
+class Proxy
+  CONFIG_PATH = '/etc/envoy/envoy.yaml'.freeze
+
+  def initialize(name, folder, run)
+    @name = name
+    @folder = folder
+    @run = run
+  end
+
+  # Returns whether anything had to change.
+  def apply(routes)
+    current = YAML.load_file(live_path)
+    patched = EnvoyPatch.apply(current, routes)
+    return false if patched == current
+
+    contents = YAML.dump(patched)
+    validate(contents)
+    replace_live_config(contents)
+    true
+  end
+
+  private
+
+  # A config Envoy refuses would take down everything behind the proxy.
+  def validate(contents)
+    FileUtils.mkdir_p(@folder)
+    Tempfile.create('envoy', @folder) do |candidate|
+      candidate.write(contents)
+      candidate.close
+      docker('run', '--rm', '--network', network, *mounts(candidate.path), image, '--mode', 'validate', '-c', CONFIG_PATH)
+    end
+  end
+
+  # A failed write or restart puts the old config back, so the proxy never keeps
+  # a partial file and the next run tries again.
+  def replace_live_config(contents)
+    previous = File.read(live_path)
+    write(contents)
+    restart
+  rescue RuntimeError, SystemCallError
+    write(previous)
+    raise
+  end
+
+  # In place, because the container mounts this exact file; a replacement would be
+  # invisible to it. Private, because the routes carry their keys.
+  def write(contents)
+    File.chmod(0o600, live_path)
+    File.write(live_path, contents)
+  end
+
+  def restart
+    docker('restart', @name)
+  end
+
+  def mounts(candidate)
+    others = container['Mounts'].reject { |mount| mount['Destination'] == CONFIG_PATH }
+    sources = others.map { |mount| [mount['Source'], mount['Destination']] } + [[candidate, CONFIG_PATH]]
+    sources.flat_map { |source, destination| ['-v', "#{source}:#{destination}:ro"] }
+  end
+
+  def live_path
+    mount = container['Mounts'].find { |entry| entry['Destination'] == CONFIG_PATH }
+    raise "#{@name} does not mount #{CONFIG_PATH}" unless mount
+
+    mount['Source']
+  end
+
+  def image
+    container.dig('Config', 'Image')
+  end
+
+  def network
+    container.dig('NetworkSettings', 'Networks').keys.first
+  end
+
+  def container
+    @container ||= JSON.parse(docker('inspect', @name)).first
+  end
+
+  def docker(verb, *arguments)
+    output, succeeded = @run.call('docker', verb, *arguments)
+    raise "docker #{verb} failed for #{@name}: #{output}" unless succeeded
+
+    output
+  end
+end
+
+# The command itself. Returns the exit status.
+class DevRoutes
+  def initialize(catalog:, folder:, run:)
+    @catalog = catalog
+    @folder = folder
+    @run = run
+  end
+
+  def call(arguments)
+    case arguments
+    when [] then update(@catalog.routes)
+    when ['--remove'] then update([])
+    else
+      warn 'usage: dev-routes [--remove]'
+      2
+    end
+  rescue ArgumentError, RuntimeError, SystemCallError => e
+    warn "error: #{e.message}"
+    1
+  end
+
+  private
+
+  def update(routes)
+    name = @catalog.proxy_container
+    unless name
+      puts 'No routes added: the catalog sets no x-proxy-container'
+      return 0
+    end
+
+    changed = Proxy.new(name, @folder, @run).apply(routes.map { |route| certificates.secure(route) })
+    routes.each { |route| puts "https://#{route.name}.localhost -> #{route.port}" }
+    puts changed ? "Updated #{name}" : "#{name} is already up to date"
+    0
+  end
+
+  def certificates
+    @certificates ||= Certificates.new(File.join(@folder, 'certs'), @run)
+  end
+end
+
+RUN_COMMAND = lambda do |*command|
+  stdout, stderr, status = Open3.capture3(*command)
+  [status.success? ? stdout : stdout + stderr, status.success?]
+rescue Errno::ENOENT => e
+  [e.message, false]
+end
+
+if $PROGRAM_NAME == __FILE__
+  catalog = Catalog.new(ENV.fetch('DEV_CATALOG_DIR') { File.join(Dir.home, '.config/process-compose') })
+  folder = File.join(Dir.home, '.local/share/dev-routes')
+  exit DevRoutes.new(catalog: catalog, folder: folder, run: RUN_COMMAND).call(ARGV)
+end

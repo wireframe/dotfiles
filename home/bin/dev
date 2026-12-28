@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Start, stop and list the local projects in ~/.config/process-compose.
+#
+#   dev                  open the project list (starts the runner if needed)
+#   dev ls               print the project list
+#   dev start <name>     start a project and wait until it is ready
+#   dev stop <name>      stop a project
+#   dev restart <name>   stop, then start
+#   dev logs <name>      print a project's output; add -f to follow it
+#   dev reload           pick up edits to the catalog
+#   dev up | down        start the runner, or stop it and every project
+#
+# projects.yaml is the public catalog; projects.local.yaml, if present, is
+# merged over it and stays out of git. `dev start` needs the project to have a
+# ready_log_line, which is how it knows the project is up.
+set -euo pipefail
+
+readonly CATALOG_DIR="${DEV_CATALOG_DIR:-$HOME/.config/process-compose}"
+readonly STATE_DIR="${DEV_STATE_DIR:-$HOME/.local/state/dev-projects}"
+readonly RUNNER_LOG="$STATE_DIR/runner.log"
+readonly READY_TIMEOUT_SECONDS=60
+readonly RUNNER_TIMEOUT_SECONDS=10
+export PC_SOCKET_PATH="$STATE_DIR/pc.sock"
+# Otherwise the .env in the current folder reaches every project, over its own.
+export PC_DISABLE_DOTENV=1
+# Set in full so projects run the same from a login item as from a terminal;
+# mise's shims give each one the Node version it pins.
+export PATH="$HOME/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+CATALOG_FLAGS=(-f "$CATALOG_DIR/projects.yaml")
+if [[ -f "$CATALOG_DIR/projects.local.yaml" ]]; then
+  CATALOG_FLAGS+=(-f "$CATALOG_DIR/projects.local.yaml")
+fi
+readonly CATALOG_FLAGS
+
+main() {
+  local command="${1:-attach}"
+  [[ $# -gt 0 ]] && shift
+  case "$command" in
+    attach | up | down | ls | reload) "$command" ;;
+    start | stop | restart | logs) require_name "$@" && "$command" "$@" ;;
+    *) usage ;;
+  esac
+}
+
+attach() {
+  up
+  exec process-compose attach -U
+}
+
+up() {
+  runner_up && return
+  create_state_dir
+  # Every project inherits what the runner starts with, for as long as it runs, so
+  # leave out the calling shell's variables: an agent's shell holds session tokens.
+  env -i HOME="$HOME" PATH="$PATH" USER="$USER" SHELL="${SHELL:-/bin/zsh}" \
+    TMPDIR="${TMPDIR:-/tmp}" LANG="${LANG:-en_US.UTF-8}" \
+    PC_SOCKET_PATH="$PC_SOCKET_PATH" PC_DISABLE_DOTENV="$PC_DISABLE_DOTENV" \
+    process-compose up -D --keep-project -U -L "$RUNNER_LOG" "${CATALOG_FLAGS[@]}" >/dev/null
+  wait_for_runner
+}
+
+down() {
+  runner_up || return 0
+  process-compose down -U
+}
+
+ls() {
+  runner_up || fail "the runner is down; start it with: dev up"
+  process-compose process list -U -o wide
+}
+
+start() {
+  local name="$1"
+  up
+  require_project "$name"
+  if is_idle "$name"; then
+    process-compose process start -U "$name" >/dev/null
+  fi
+  wait_until_ready "$name"
+}
+
+stop() {
+  local name="$1"
+  runner_up || return 0
+  require_project "$name"
+  is_idle "$name" && return
+  process-compose process stop -U "$name"
+}
+
+restart() {
+  stop "$1"
+  start "$1"
+}
+
+logs() {
+  runner_up || fail "the runner is down; start it with: dev up"
+  process-compose process logs -U "$@"
+}
+
+reload() {
+  up
+  process-compose project update -U "${CATALOG_FLAGS[@]}"
+  if command -v dev-routes >/dev/null; then dev-routes; fi
+}
+
+runner_up() {
+  runner_get live >/dev/null
+}
+
+runner_get() {
+  curl -sf --max-time 5 --unix-socket "$PC_SOCKET_PATH" "http://x/$1"
+}
+
+# Anyone who can reach the socket can run commands, so only the owner may.
+create_state_dir() {
+  mkdir -p "$STATE_DIR"
+  chmod 700 "$STATE_DIR"
+}
+
+wait_for_runner() {
+  local tries
+  for ((tries = 0; tries < RUNNER_TIMEOUT_SECONDS * 5; tries++)); do
+    runner_up && return
+    sleep 0.2
+  done
+  tail -n 5 "$RUNNER_LOG" >&2 || true
+  fail "the runner did not start (see $RUNNER_LOG)"
+}
+
+wait_until_ready() {
+  local name="$1" tries
+  for ((tries = 0; tries < READY_TIMEOUT_SECONDS * 5; tries++)); do
+    is_idle "$name" && fail_with_logs "$name" "$name exited while starting"
+    [[ "$(field "$name" is_ready)" == "Ready" ]] && return
+    sleep 0.2
+  done
+  fail_with_logs "$name" "$name was not ready after ${READY_TIMEOUT_SECONDS}s"
+}
+
+field() {
+  runner_get "process/$1" | /usr/bin/jq -r ".$2"
+}
+
+# A launching process already has a new state but is_running is still false, so
+# only the status tells it apart from one that has ended.
+is_idle() {
+  case "$(field "$1" status)" in
+    Disabled | Completed | Error | Skipped) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+require_name() {
+  [[ $# -gt 0 ]] || usage
+}
+
+require_project() {
+  runner_get "process/$1" >/dev/null || fail "no project named $1; see: dev ls"
+}
+
+usage() {
+  sed -n '2,/^set /{/^#/s/^# \{0,1\}//p;}' "$0" >&2
+  exit 2
+}
+
+fail() {
+  echo "error: $1" >&2
+  exit 1
+}
+
+fail_with_logs() {
+  process-compose process logs -U "$1" --tail 20 >&2 || true
+  fail "$2"
+}
+
+main "$@"

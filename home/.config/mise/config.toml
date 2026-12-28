@@ -1,2 +1,6 @@
 [settings]
 trusted_config_paths = ["~/.herdr/worktrees", "~/.bb/plugins/environment-git-worktree/host-data/worktrees"]
+
+[tools]
+mkcert = "latest"
+process-compose = "1.130.0"

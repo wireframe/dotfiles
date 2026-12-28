@@ -66,6 +66,62 @@ GitHub Packages tokens must be classic PATs with only `read:packages` and an exp
 
 Never commit tokens. The `.gitignore` uses an allowlist for `home/.claude/` to prevent accidental secret leakage.
 
+## Local projects
+
+`dev` starts and stops my local projects, and `dev-routes` serves them at `https://<name>.localhost` with no port. [process-compose](https://github.com/F1bonacc1/process-compose) runs the projects.
+
+| Command | What it does |
+| --- | --- |
+| `dev` | Open the project list, to start, stop and read logs from there |
+| `dev ls` | Print the list, running or not |
+| `dev start <name>` | Start a project and wait until it is ready |
+| `dev stop <name>`, `dev restart <name>` | Stop it, or stop and start it |
+| `dev logs <name>` | Print its output; add `-f` to follow |
+| `dev reload` | Pick up catalog edits and update the routes |
+| `dev up`, `dev down` | Start the runner, or stop it and every project |
+| `dev-routes` | Put the `https://` names back after the proxy's config is regenerated |
+| `dev-routes --remove` | Take every name out of the proxy |
+
+### Add a project
+
+1. Make its dev server listen on `127.0.0.1` at a fixed port. The proxy can't reach a server that listens only on `::1`, which is Vite's default, and the page returns a 503. For Vite, pass `--host 127.0.0.1 --port <port> --strictPort`.
+2. Add it to `~/.config/process-compose/projects.yaml`:
+
+   ```yaml
+   example:
+     description: What it is
+     working_dir: "${HOME}/Projects/example"
+     command: "exec npm run dev"
+     ready_log_line: "ready in"               # text it prints once it is up; dev start waits for it
+     x-route: { name: example, port: 5174 }   # https://example.localhost
+     disabled: true                           # wait for dev start
+     shutdown: { signal: 15, timeout_seconds: 10 }
+   ```
+
+3. Run `dev reload`, then `dev start example`.
+
+A project gets its settings from its own `.env` and its Node version from mise. It doesn't see variables exported in the shell, apart from basics such as `HOME` and `PATH`, so put anything it needs in its `.env`.
+
+### Private settings
+
+This repo is public. Work projects, and the name of the proxy container (`x-proxy-container`), go in `~/.config/process-compose/projects.local.yaml`. It has the same format as `projects.yaml` and is merged over it. Git ignores it and nothing backs it up, so copy it by hand to a new laptop.
+
+### How the names work
+
+Another project's Envoy container already owns port 443, so `dev-routes` adds a route for each name to that container's config. The names work only while that container is running. When its own tooling regenerates the config the names disappear, and running `dev-routes` again restores them.
+
+Things to know:
+
+- **Use `https://` links.** The proxy redirects `http://<name>.localhost/some/page` to the home page.
+- **Other devices may be able to reach the names.** Docker publishes port 443 on every network interface. Run `dev-routes --remove` before joining a network you don't trust.
+- **The certificates and keys** are in `~/.local/share/dev-routes`, outside this repo. `dev-routes` renews them.
+
+### On a new laptop
+
+`mise install` installs process-compose and mkcert. Run `mkcert -install` once so browsers trust the certificates, then create `projects.local.yaml`.
+
+Tests: `/usr/bin/ruby test/dev_test.rb` and `/usr/bin/ruby test/dev_routes_test.rb`.
+
 ## Maintenance
 
 - **Update doom emacs**: `doom upgrade`
