@@ -12,3 +12,5 @@ if [ -d ~/.profile.d ]; then
 fi
 
 echo 'SONNEK BOOM 🔥🔥🔥'
+# Added by git-ai installer on Wed Dec 16 11:18:53 2026
+export PATH="/Users/ryansonnek/.git-ai/bin:$PATH"

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Start the local Qwen model server (llama.cpp) in this terminal. Ctrl-C stops it.
+# Model settings live in ~/.config/llama.cpp/models.ini.
+# Extra arguments go to `llama serve`, e.g. `qwen-server --port 9000`.
+set -euo pipefail
+
+readonly DEFAULT_URL="http://127.0.0.1:9931"
+
+if [[ $# -eq 0 ]] && curl -sf -m 2 "$DEFAULT_URL/health" >/dev/null; then
+  echo "Already running at $DEFAULT_URL"
+  exit 0
+fi
+
+exec llama serve --models-preset "$HOME/.config/llama.cpp/models.ini" "$@"
