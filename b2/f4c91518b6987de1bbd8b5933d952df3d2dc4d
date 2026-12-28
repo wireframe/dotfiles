@@ -1,0 +1,31 @@
+.gitignore
+  s_d5eda16d3b1efe::t_038f7c0fedd5c8 36-39
+README.md
+  s_d5eda16d3b1efe::t_3ed93c816ff19a 69-124
+home/.config/mise/config.toml
+  s_d5eda16d3b1efe::t_112b2f82fdca71 3-6
+home/.config/process-compose/projects.yaml
+  s_d5eda16d3b1efe::t_44fdd7513eab38 1-15
+home/bin/dev
+  s_d5eda16d3b1efe::t_d557bfefa5e904 1-177
+test/dev_test.rb
+  s_d5eda16d3b1efe::t_f19d9c23bddaa3 1-206
+test/fixtures/envoy.yaml
+  s_d5eda16d3b1efe::t_3119f125e62b9d 1-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b2f4c91518b6987de1bbd8b5933d952df3d2dc4d",
+  "prompts": {},
+  "sessions": {
+    "s_d5eda16d3b1efe": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2bd3e-ca8e-70af-9688-f666ab7a3fbc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ryan Sonnek <ryan.sonnek@gmail.com>"
+    }
+  }
+}
