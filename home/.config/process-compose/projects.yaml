@@ -13,3 +13,23 @@ processes:
     x-ports: [3001]
     disabled: true
     shutdown: { signal: 15, timeout_seconds: 10 }
+
+  tao:
+    description: Tao's server
+    working_dir: "${HOME}/Projects/tao"
+    command: "exec bin/server"
+    ready_log_line: "Ready in"
+    x-route: { name: tao, port: 3334 }
+    disabled: true
+    shutdown: { signal: 15, timeout_seconds: 10 }
+
+  # No x-route: these ports control the window, so they stay off the proxy.
+  tao-window:
+    description: Tao's desktop window
+    working_dir: "${HOME}/Projects/tao"
+    command: "exec bin/shell"
+    ready_log_line: "Tao shell API listening on"
+    depends_on: { tao: { condition: process_log_ready } }
+    x-ports: [3335, 9333]
+    disabled: true
+    shutdown: { signal: 15, timeout_seconds: 10 }

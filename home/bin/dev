@@ -19,6 +19,7 @@ readonly CATALOG_DIR="${DEV_CATALOG_DIR:-$HOME/.config/process-compose}"
 readonly STATE_DIR="${DEV_STATE_DIR:-$HOME/.local/state/dev-projects}"
 readonly RUNNER_LOG="$STATE_DIR/runner.log"
 readonly READY_TIMEOUT_SECONDS=60
+readonly STOP_TIMEOUT_SECONDS=30
 readonly RUNNER_TIMEOUT_SECONDS=10
 export PC_SOCKET_PATH="$STATE_DIR/pc.sock"
 # Otherwise the .env in the current folder reaches every project, over its own.
@@ -86,6 +87,7 @@ stop() {
   require_project "$name"
   is_idle "$name" && return
   process-compose process stop -U "$name"
+  wait_until_stopped "$name"
 }
 
 restart() {
@@ -136,6 +138,17 @@ wait_until_ready() {
     sleep 0.2
   done
   fail_with_logs "$name" "$name was not ready after ${READY_TIMEOUT_SECONDS}s"
+}
+
+# process-compose can return while the project is still exiting, and a restart
+# would then find it neither running nor startable.
+wait_until_stopped() {
+  local name="$1" tries
+  for ((tries = 0; tries < STOP_TIMEOUT_SECONDS * 5; tries++)); do
+    is_idle "$name" && return
+    sleep 0.2
+  done
+  fail "$name was still stopping after ${STOP_TIMEOUT_SECONDS}s; set shutdown.timeout_seconds in its catalog entry"
 }
 
 field() {

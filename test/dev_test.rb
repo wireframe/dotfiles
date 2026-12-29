@@ -96,6 +96,21 @@ class DevTest < Minitest::Test
     refute_equal before, process('web')['pid']
   end
 
+  def test_restart_waits_for_a_project_that_is_slow_to_exit
+    File.write(File.join(@catalog, 'projects.local.yaml'), <<~YAML)
+      processes:
+        slow:
+          command: "trap 'sleep 2; exit 0' TERM; echo Ready in 5ms; while true; do sleep 0.1; done"
+          ready_log_line: "Ready in"
+          disabled: true
+    YAML
+    assert_succeeds dev('start', 'slow')
+    before = process('slow')['pid']
+    assert_succeeds dev('restart', 'slow')
+    assert process('slow')['is_running']
+    refute_equal before, process('slow')['pid']
+  end
+
   def test_ls_lists_stopped_projects
     assert_succeeds dev('up')
     output, = dev('ls')
