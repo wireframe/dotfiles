@@ -120,9 +120,9 @@ Things to know:
 
 ### On a new laptop
 
-`mise install` installs process-compose and mkcert. Run `mkcert -install` once so browsers trust the certificates, then create `projects.local.yaml`. Set Docker's port binding to localhost, as above.
+`mise install` installs process-compose and mkcert. Run `mkcert -install` once so browsers trust the certificates, and restart Firefox if it is open (an error about Firefox databases is harmless), then create `projects.local.yaml`. Set Docker's port binding to localhost, as above.
 
-To start the projects at login, open System Settings, General, Login Items, press **+** under "Open at Login" and choose `~/bin/dev-login.command`. Terminal opens briefly at each login to run it. Projects without `disabled: true` start; the rest wait for `dev start`.
+To start the projects at login, open System Settings, General, Login Items, press **+** under "Open at Login" and choose `~/bin/dev-login.command`. Terminal opens at each login to run it, and its window is safe to close: the runner doesn't depend on it. The `https://` names also need Docker, so turn on "Start Docker Desktop when you sign in" as well. Projects without `disabled: true` start; the rest wait for `dev start`.
 
 Tests: `/usr/bin/ruby test/dev_test.rb` and `/usr/bin/ruby test/dev_routes_test.rb`.
 
