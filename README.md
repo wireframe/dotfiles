@@ -78,7 +78,7 @@ Never commit tokens. The `.gitignore` uses an allowlist for `home/.claude/` to p
 | `dev stop <name>`, `dev restart <name>` | Stop it, or stop and start it |
 | `dev logs <name>` | Print its output; add `-f` to follow |
 | `dev reload` | Pick up catalog edits and update the routes |
-| `dev up`, `dev down` | Start the runner, or stop it and every project |
+| `dev up`, `dev down` | Start the runner with the daily projects and the names, or stop it and every project |
 | `dev-routes` | Put the `https://` names back after the proxy's config is regenerated |
 | `dev-routes --check` | Report projects that share a port or a name |
 | `dev-routes --remove` | Take every name out of the proxy |
@@ -91,6 +91,7 @@ Never commit tokens. The `.gitignore` uses an allowlist for `home/.claude/` to p
    ```yaml
    example:
      description: What it is
+     namespace: personal                      # its group in the list: personal, work or system
      working_dir: "${HOME}/Projects/example"
      command: "exec npm run dev"
      ready_log_line: "ready in"               # text it prints once it is up; dev start waits for it
@@ -105,7 +106,7 @@ A project gets its settings from its own `.env` and its Node version from mise. 
 
 ### Private settings
 
-This repo is public. Work projects, and the name of the proxy container (`x-proxy-container`), go in `~/.config/process-compose/projects.local.yaml`. It has the same format as `projects.yaml` and is merged over it. Git ignores it and nothing backs it up, so copy it by hand to a new laptop.
+This repo is public. Confidential projects, and the name of the proxy container (`x-proxy-container`), go in `~/.config/process-compose/projects.local.yaml`. It has the same format as `projects.yaml` and is merged over it. Git ignores it and nothing backs it up, so copy it by hand to a new laptop.
 
 ### How the names work
 
@@ -114,12 +115,14 @@ Another project's Envoy container already owns port 443, so `dev-routes` adds a 
 Things to know:
 
 - **Use `https://` links.** The proxy redirects `http://<name>.localhost/some/page` to the home page.
-- **Other devices may be able to reach the names.** Docker publishes port 443 on every network interface. Run `dev-routes --remove` before joining a network you don't trust.
+- **Keep Docker's port binding on localhost.** By default Docker publishes port 443 on every network interface, so other devices could open these projects, and most have no login. Set port binding to localhost only in Docker Desktop's network settings, then recreate the proxy container, because the setting applies only to new containers.
 - **The certificates and keys** are in `~/.local/share/dev-routes`, outside this repo. `dev-routes` renews them.
 
 ### On a new laptop
 
-`mise install` installs process-compose and mkcert. Run `mkcert -install` once so browsers trust the certificates, then create `projects.local.yaml`.
+`mise install` installs process-compose and mkcert. Run `mkcert -install` once so browsers trust the certificates, then create `projects.local.yaml`. Set Docker's port binding to localhost, as above.
+
+To start the projects at login, open System Settings, General, Login Items, press **+** under "Open at Login" and choose `~/bin/dev-login.command`. Terminal opens briefly at each login to run it. Projects without `disabled: true` start; the rest wait for `dev start`.
 
 Tests: `/usr/bin/ruby test/dev_test.rb` and `/usr/bin/ruby test/dev_routes_test.rb`.
 

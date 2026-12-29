@@ -1,41 +1,51 @@
 # Local projects, run with `dev` (home/bin/dev). This file is public: anything
-# private goes in projects.local.yaml beside it, which git ignores.
+# private goes in projects.local.yaml beside it, which git ignores. Projects
+# without `disabled: true` start with the runner.
 version: "0.5"
 is_strict: true
 ordered_shutdown: true
 processes:
+  # Puts the https:// names back into the proxy. Retries while Docker is down;
+  # nothing waits for it.
+  routes:
+    description: Adds the https:// names to the proxy, then exits
+    namespace: system
+    command: "exec dev-routes"
+    availability: { restart: on_failure, backoff_seconds: 60 }
+
   cbs:
     description: Community Bible Study lessons
+    namespace: personal
     working_dir: "${HOME}/Projects/cbs-2026"
     command: "exec bin/start-app"
     ready_log_line: "ready in"
     x-route: { name: cbs, port: 5173 }
     x-ports: [3001]
-    disabled: true
     shutdown: { signal: 15, timeout_seconds: 10 }
 
   tao:
     description: Tao's server
+    namespace: personal
     working_dir: "${HOME}/Projects/tao"
     command: "exec bin/server"
     ready_log_line: "Ready in"
     x-route: { name: tao, port: 3334 }
-    disabled: true
     shutdown: { signal: 15, timeout_seconds: 10 }
 
   # No x-route: these ports control the window, so they stay off the proxy.
   tao-window:
     description: Tao's desktop window
+    namespace: personal
     working_dir: "${HOME}/Projects/tao"
     command: "exec bin/shell"
     ready_log_line: "Tao shell API listening on"
     depends_on: { tao: { condition: process_log_ready } }
     x-ports: [3335, 9333]
-    disabled: true
     shutdown: { signal: 15, timeout_seconds: 10 }
 
   sims:
     description: Sims-style household game
+    namespace: personal
     working_dir: "${HOME}/Projects/sims"
     command: "exec npx vite --host 127.0.0.1"
     ready_log_line: "ready in"
@@ -46,6 +56,7 @@ processes:
   # On 5174 because cbs has 5173, the port in its own config.
   story-mapper:
     description: A Jira project as a story map
+    namespace: work
     working_dir: "${HOME}/Projects/story-mapper"
     command: 'exec npx concurrently -k "npm:dev:server" "vite --host 127.0.0.1 --port 5174 --strictPort"'
     ready_log_line: "ready in"
@@ -56,6 +67,7 @@ processes:
 
   question-burster:
     description: Question Burst brainstorming
+    namespace: work
     working_dir: "${HOME}/Projects/question-burster"
     command: 'exec npx concurrently -k "vite --host 127.0.0.1" "tsx watch --env-file-if-exists=.env server/index.ts"'
     ready_log_line: "ready in"
