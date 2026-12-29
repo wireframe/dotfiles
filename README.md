@@ -80,6 +80,7 @@ Never commit tokens. The `.gitignore` uses an allowlist for `home/.claude/` to p
 | `dev reload` | Pick up catalog edits and update the routes |
 | `dev up`, `dev down` | Start the runner, or stop it and every project |
 | `dev-routes` | Put the `https://` names back after the proxy's config is regenerated |
+| `dev-routes --check` | Report projects that share a port or a name |
 | `dev-routes --remove` | Take every name out of the proxy |
 
 ### Add a project
@@ -93,12 +94,12 @@ Never commit tokens. The `.gitignore` uses an allowlist for `home/.claude/` to p
      working_dir: "${HOME}/Projects/example"
      command: "exec npm run dev"
      ready_log_line: "ready in"               # text it prints once it is up; dev start waits for it
-     x-route: { name: example, port: 5174 }   # https://example.localhost
+     x-route: { name: example, port: 5180 }   # https://example.localhost
      disabled: true                           # wait for dev start
      shutdown: { signal: 15, timeout_seconds: 10 }
    ```
 
-3. Run `dev reload`, then `dev start example`.
+3. Run `dev reload`, then `dev start example`. If another project already has its port or name, `dev reload` says so and leaves the names as they were. List any other ports the project uses under `x-ports`, and ports to keep clear of under `x-reserved-ports` at the top of the file, so those are checked too.
 
 A project gets its settings from its own `.env` and its Node version from mise. It doesn't see variables exported in the shell, apart from basics such as `HOME` and `PATH`, so put anything it needs in its `.env`.
 

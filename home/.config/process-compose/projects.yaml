@@ -33,3 +33,33 @@ processes:
     x-ports: [3335, 9333]
     disabled: true
     shutdown: { signal: 15, timeout_seconds: 10 }
+
+  sims:
+    description: Sims-style household game
+    working_dir: "${HOME}/Projects/sims"
+    command: "exec npx vite --host 127.0.0.1"
+    ready_log_line: "ready in"
+    x-route: { name: sims, port: 5300 }
+    disabled: true
+    shutdown: { signal: 15, timeout_seconds: 10 }
+
+  # On 5174 because cbs has 5173, the port in its own config.
+  story-mapper:
+    description: A Jira project as a story map
+    working_dir: "${HOME}/Projects/story-mapper"
+    command: 'exec npx concurrently -k "npm:dev:server" "vite --host 127.0.0.1 --port 5174 --strictPort"'
+    ready_log_line: "ready in"
+    x-route: { name: story-mapper, port: 5174 }
+    x-ports: [8787]
+    disabled: true
+    shutdown: { signal: 15, timeout_seconds: 10 }
+
+  question-burster:
+    description: Question Burst brainstorming
+    working_dir: "${HOME}/Projects/question-burster"
+    command: 'exec npx concurrently -k "vite --host 127.0.0.1" "tsx watch --env-file-if-exists=.env server/index.ts"'
+    ready_log_line: "ready in"
+    x-route: { name: question-burster, port: 5280 }
+    x-ports: [3280]
+    disabled: true
+    shutdown: { signal: 15, timeout_seconds: 10 }

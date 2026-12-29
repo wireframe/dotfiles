@@ -84,10 +84,55 @@ class CatalogTest < Minitest::Test
     end
   end
 
+  def test_catalog_has_no_conflicts_when_every_port_and_name_is_its_own
+    assert_empty conflicts('cbs' => { 'x-route' => { 'name' => 'cbs', 'port' => 5173 }, 'x-ports' => [3001] },
+                           'tao' => { 'x-route' => { 'name' => 'tao', 'port' => 3334 } },
+                           'tao-window' => { 'x-ports' => [3335, 9333] })
+  end
+
+  def test_catalog_reports_two_routes_on_one_port
+    assert_conflict(/5173.*cbs.*sims/, 'cbs' => { 'x-route' => { 'name' => 'cbs', 'port' => 5173 } },
+                                       'sims' => { 'x-route' => { 'name' => 'sims', 'port' => 5173 } })
+  end
+
+  def test_catalog_reports_a_route_on_another_projects_second_port
+    assert_conflict(/3001.*api.*cbs/, 'api' => { 'x-route' => { 'name' => 'api', 'port' => 3001 } },
+                                      'cbs' => { 'x-ports' => [3001] })
+  end
+
+  def test_catalog_reports_a_reserved_port
+    assert_conflict(/4200.*sims.*reserved/, { 'sims' => { 'x-ports' => [4200] } }, reserved: [80, 4200])
+  end
+
+  def test_catalog_rejects_extra_ports_that_are_not_numbers
+    ['3001', '8000-8002', 0].each do |port|
+      error = assert_raises(ArgumentError, port.inspect) { conflicts('api' => { 'x-ports' => [port] }) }
+      assert_includes error.message, 'api'
+      error = assert_raises(ArgumentError, port.inspect) { conflicts({}, reserved: [port]) }
+      assert_includes error.message, 'x-reserved-ports'
+    end
+  end
+
+  def test_catalog_reports_two_projects_with_one_name
+    assert_conflict(/cbs\.localhost.*first.*second/, 'first' => { 'x-route' => { 'name' => 'cbs', 'port' => 1 } },
+                                                     'second' => { 'x-route' => { 'name' => 'cbs', 'port' => 2 } })
+  end
+
   private
 
   def catalog
     Catalog.new(@folder)
+  end
+
+  def conflicts(processes, reserved: [])
+    write('projects.yaml', YAML.dump('x-reserved-ports' => reserved, 'processes' => processes))
+    catalog.conflicts
+  end
+
+  def assert_conflict(pattern, processes, reserved: [])
+    found = conflicts(processes, reserved: reserved)
+    assert_equal 1, found.size, found.inspect
+    assert_match pattern, found.first
   end
 
   def write(file, contents)
@@ -376,6 +421,33 @@ class DevRoutesTest < Minitest::Test
     assert_equal original, live
   end
 
+  def test_check_reports_a_clean_catalog_without_docker
+    assert_equal 0, dev_routes('--check')
+    assert_empty @commands
+  end
+
+  def test_check_prints_each_conflict
+    write_clashing_catalog
+    assert_equal 1, dev_routes('--check')
+    assert_match(/5173.*cbs.*sims/, @output)
+    assert_empty @commands
+  end
+
+  def test_refuses_to_add_routes_that_conflict
+    write_clashing_catalog
+    assert_equal 1, dev_routes
+    assert_match(/5173.*cbs.*sims/, @output)
+    assert_empty @commands
+    assert_untouched
+  end
+
+  def test_removes_routes_even_when_they_conflict
+    dev_routes
+    write_clashing_catalog
+    assert_equal 0, dev_routes('--remove')
+    assert_equal original, live
+  end
+
   def test_rejects_an_unknown_option
     assert_equal 2, dev_routes('--bogus')
     assert_empty @commands
@@ -442,6 +514,11 @@ class DevRoutesTest < Minitest::Test
 
   def live
     YAML.load_file(@live)
+  end
+
+  def write_clashing_catalog
+    write_catalog('x-proxy-container' => 'some-proxy',
+                  'processes' => %w[cbs sims].map { |name| [name, { 'x-route' => { 'name' => name, 'port' => 5173 } }] }.to_h)
   end
 
   def write_catalog(catalog)

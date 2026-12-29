@@ -2,6 +2,7 @@
 # Serves local projects at https://<name>.localhost, with no port.
 #
 #   dev-routes            add a route for each project in the `dev` catalog
+#   dev-routes --check    report projects that share a port or a name, and stop
 #   dev-routes --remove   take every route out again
 #
 # Another project's Envoy container already owns port 443, so this adds routes to
@@ -32,15 +33,51 @@ class Catalog
   end
 
   def routes
-    routed = processes.select { |_project, process| process.key?('x-route') }
-    routed.map { |project, process| route_from(project, process['x-route']) }.sort_by(&:name)
+    routed_processes.map { |project, process| route_from(project, process['x-route']) }.sort_by(&:name)
   end
 
   def proxy_container
     @documents.map { |document| document['x-proxy-container'] }.compact.last
   end
 
+  # One line per port or name that two projects claim, or that x-reserved-ports
+  # keeps for something else on this machine.
+  def conflicts
+    shared_ports + reserved_ports + shared_names
+  end
+
   private
+
+  def shared_ports
+    projects_by_port.select { |_port, projects| projects.size > 1 }
+                    .map { |port, projects| "port #{port} is used by #{projects.join(' and ')}" }
+  end
+
+  def reserved_ports
+    reserved = @documents.flat_map { |document| document['x-reserved-ports'] || [] }.map { |port| valid_port('x-reserved-ports', port) }
+    projects_by_port.slice(*reserved).map { |port, projects| "port #{port} is used by #{projects.join(' and ')}, but it is reserved" }
+  end
+
+  def shared_names
+    routed_processes.group_by { |project, process| route_from(project, process['x-route']).name }
+                    .select { |_name, claims| claims.size > 1 }
+                    .map { |name, claims| "#{name}.localhost is used by #{claims.map(&:first).join(' and ')}" }
+  end
+
+  def projects_by_port
+    claims = processes.flat_map { |project, process| ports_of(project, process).map { |port| [port, project] } }
+    claims.group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
+  end
+
+  def ports_of(project, process)
+    routed = process.key?('x-route') ? [route_from(project, process['x-route']).port] : []
+    extra = (process['x-ports'] || []).map { |port| valid_port(project, port) }
+    (routed + extra).uniq
+  end
+
+  def routed_processes
+    processes.select { |_project, process| process.key?('x-route') }
+  end
 
   def processes
     @documents.map { |document| document['processes'] || {} }.reduce({}) do |merged, layer|
@@ -60,10 +97,10 @@ class Catalog
     raise ArgumentError, "#{project}: route name #{name.inspect} must be lowercase letters, digits and dashes"
   end
 
-  def valid_port(project, port)
+  def valid_port(owner, port)
     return port if port.is_a?(Integer) && port.between?(1, 65_535)
 
-    raise ArgumentError, "#{project}: route port #{port.inspect} must be a number from 1 to 65535"
+    raise ArgumentError, "#{owner}: port #{port.inspect} must be a number from 1 to 65535"
   end
 end
 
@@ -318,10 +355,11 @@ class DevRoutes
 
   def call(arguments)
     case arguments
-    when [] then update(@catalog.routes)
+    when [] then unless_conflicts { update(@catalog.routes) }
+    when ['--check'] then unless_conflicts { 0 }
     when ['--remove'] then update([])
     else
-      warn 'usage: dev-routes [--remove]'
+      warn 'usage: dev-routes [--check | --remove]'
       2
     end
   rescue ArgumentError, RuntimeError, SystemCallError => e
@@ -330,6 +368,14 @@ class DevRoutes
   end
 
   private
+
+  def unless_conflicts
+    conflicts = @catalog.conflicts
+    return yield if conflicts.empty?
+
+    conflicts.each { |conflict| warn "error: #{conflict}" }
+    1
+  end
 
   def update(routes)
     name = @catalog.proxy_container
