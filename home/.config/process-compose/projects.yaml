@@ -1,6 +1,7 @@
 # Local projects, run with `dev` (home/bin/dev). This file is public: anything
 # private goes in projects.local.yaml beside it, which git ignores. Projects
-# without `disabled: true` start with the runner.
+# without `disabled: true` start with the runner. Those run by concurrently stop
+# with signal 2, because it exits 1 on 15 and a normal stop looks like a crash.
 version: "0.5"
 is_strict: true
 ordered_shutdown: true
@@ -21,7 +22,7 @@ processes:
     ready_log_line: "ready in"
     x-route: { name: cbs, port: 5173 }
     x-ports: [3001]
-    shutdown: { signal: 15, timeout_seconds: 10 }
+    shutdown: { signal: 2, timeout_seconds: 10 }
 
   tao:
     description: Tao's server
@@ -63,7 +64,7 @@ processes:
     x-route: { name: story-mapper, port: 5174 }
     x-ports: [8787]
     disabled: true
-    shutdown: { signal: 15, timeout_seconds: 10 }
+    shutdown: { signal: 2, timeout_seconds: 10 }
 
   question-burster:
     description: Question Burst brainstorming
@@ -74,4 +75,4 @@ processes:
     x-route: { name: question-burster, port: 5280 }
     x-ports: [3280]
     disabled: true
-    shutdown: { signal: 15, timeout_seconds: 10 }
+    shutdown: { signal: 2, timeout_seconds: 10 }
